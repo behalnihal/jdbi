@@ -17,6 +17,7 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.Type;
+import java.lang.reflect.WildcardType;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -179,7 +180,8 @@ public class SqlBatchHandler extends CustomizingStatementHandler<PreparedBatch> 
             throw new IllegalStateException(format("type '%s' must have a generic parameter", type));
         }
 
-        return resultType;
+        // an argument factory may only match a class, so bind the elements of a List<? extends E> as E
+        return resultType instanceof WildcardType wildcard ? wildcard.getUpperBounds()[0] : resultType;
     }
 
     @Override

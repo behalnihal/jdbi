@@ -18,6 +18,7 @@ import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.jdbi.v3.core.Handle;
@@ -207,6 +208,41 @@ public class TestBatching {
     }
 
     @Test
+    public void testBindBeanIterableOfExtendsWildcard() {
+        WildcardBatchDao dao = handle.attach(WildcardBatchDao.class);
+        dao.insertEntries(List.of(Map.entry(1, "RED"), Map.entry(2, "BLUE")));
+        assertThat(dao.colors()).containsExactly(Color.RED, Color.BLUE);
+    }
+
+    @Test
+    public void testIterableOfExtendsWildcard() {
+        WildcardBatchDao dao = handle.attach(WildcardBatchDao.class);
+        dao.insertExtends(List.of(1, 2), List.of(Color.RED, Color.BLUE));
+        assertThat(dao.colors()).containsExactly(Color.RED, Color.BLUE);
+    }
+
+    @Test
+    public void testIteratorOfExtendsWildcard() {
+        WildcardBatchDao dao = handle.attach(WildcardBatchDao.class);
+        dao.insertExtends(List.of(1, 2), List.of(Color.RED, Color.BLUE).iterator());
+        assertThat(dao.colors()).containsExactly(Color.RED, Color.BLUE);
+    }
+
+    @Test
+    public void testIterableOfSuperWildcard() {
+        WildcardBatchDao dao = handle.attach(WildcardBatchDao.class);
+        dao.insertSuper(List.of(1, 2), List.of(Color.RED, Color.BLUE));
+        assertThat(dao.colors()).containsExactly(Color.RED, Color.BLUE);
+    }
+
+    @Test
+    public void testIterableOfUnboundedWildcard() {
+        WildcardBatchDao dao = handle.attach(WildcardBatchDao.class);
+        dao.insertUnbounded(List.of(1, 2), List.of(Color.RED, "BLUE"));
+        assertThat(dao.colors()).containsExactly(Color.RED, Color.BLUE);
+    }
+
+    @Test
     public void testBatchingWithSerializableTransactionRunner() throws SQLException {
         var delegateAnswer = AdditionalAnswers.delegatesTo(
                 h2Extension.getSharedHandle().getConnection());
@@ -287,5 +323,29 @@ public class TestBatching {
 
         @SqlBatch("update something set name = :name where id = :id")
         boolean[] update(@BindBean Something... values);
+    }
+
+    public enum Color {
+        RED, BLUE
+    }
+
+    public interface WildcardBatchDao {
+        @SqlBatch("insert into something (id, name) values (:key, :value)")
+        void insertEntries(@BindBean Iterable<? extends Map.Entry<Integer, String>> entries);
+
+        @SqlBatch("insert into something (id, name) values (:id, :color)")
+        void insertExtends(@Bind("id") List<Integer> ids, @Bind("color") Iterable<? extends Color> colors);
+
+        @SqlBatch("insert into something (id, name) values (:id, :color)")
+        void insertExtends(@Bind("id") List<Integer> ids, @Bind("color") Iterator<? extends Color> colors);
+
+        @SqlBatch("insert into something (id, name) values (:id, :color)")
+        void insertSuper(@Bind("id") List<Integer> ids, @Bind("color") Iterable<? super Color> colors);
+
+        @SqlBatch("insert into something (id, name) values (:id, :color)")
+        void insertUnbounded(@Bind("id") List<Integer> ids, @Bind("color") Iterable<?> colors);
+
+        @SqlQuery("select name from something order by id")
+        List<Color> colors();
     }
 }

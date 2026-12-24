@@ -14,6 +14,7 @@
 package org.jdbi.v3.sqlobject.kotlin
 
 import org.jdbi.v3.sqlobject.SqlObject
+import org.jdbi.v3.sqlobject.customizer.Bind
 import org.jdbi.v3.sqlobject.statement.SqlBatch
 import org.jdbi.v3.sqlobject.statement.SqlQuery
 import org.jdbi.v3.testing.junit5.JdbiExtension
@@ -35,6 +36,19 @@ class TestBatch {
     value class SomethingId(val id: Int)
 
     data class ValueSomething(val id: SomethingId, val name: String)
+
+    enum class Color { RED, BLUE }
+
+    interface ColorDao : SqlObject {
+        @SqlBatch("insert into something (id, name) values (:id, :color)")
+        fun insert(id: List<Int>, color: List<Color>)
+
+        @SqlBatch("insert into something (id, name) values (:i, :c)")
+        fun insertBound(@Bind("i") ids: List<Int>, @Bind("c") colors: List<Color>)
+
+        @SqlQuery("select name from something order by id")
+        fun list(): List<Color>
+    }
 
     interface SomethingDao : SqlObject {
         @SqlBatch("insert into something (id, name) values (:something.id, :something.name)")
@@ -120,5 +134,24 @@ class TestBatch {
         assertEquals(list.size, result.size)
         assertEquals(list[0], result[0])
         assertEquals(list[1], result[1])
+    }
+
+    // Kotlin compiles a List<Color> parameter to List<? extends Color>
+    @Test
+    fun testEnumBatch() {
+        val dao = h2Extension.jdbi.onDemand<ColorDao>()
+
+        dao.insert(listOf(1, 2), listOf(Color.RED, Color.BLUE))
+
+        assertEquals(listOf(Color.RED, Color.BLUE), dao.list())
+    }
+
+    @Test
+    fun testBoundEnumBatch() {
+        val dao = h2Extension.jdbi.onDemand<ColorDao>()
+
+        dao.insertBound(listOf(1, 2), listOf(Color.RED, Color.BLUE))
+
+        assertEquals(listOf(Color.RED, Color.BLUE), dao.list())
     }
 }

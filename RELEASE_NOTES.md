@@ -1,6 +1,9 @@
 # Unreleased
 
 - Reduce lock contention on configuration cache hits during concurrent binding and mapping (#3089, thanks @dain !)
+- Fix `@SqlBatch` parameters with a wildcard element type, e.g. `List<? extends E>`, failing with "No argument factory
+  registered" for an enum. Kotlin compiles a `List<E>` parameter to this type if `E` is an enum, so such a method no
+  longer needs `@JvmSuppressWildcards` (#1645)
 
 # 3.56.0
 
